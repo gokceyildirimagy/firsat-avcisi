@@ -1,0 +1,61 @@
+<!doctype html><html lang="tr"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Fırsat Avcısı</title>
+<style>
+body{font-family:system-ui,sans-serif;max-width:900px;margin:auto;padding:16px;background:#f6f7f4;color:#1d2a22}
+button,input,select{font:inherit;padding:8px 10px;border:1px solid #c9d1ca;border-radius:8px;background:#fff;color:inherit}
+button.sec{background:#1d5c3a;color:#fff}.satir{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.kart{background:#fff;border:1px solid #e0e5e0;border-radius:12px;padding:12px;margin:8px 0}
+.oran{background:#c8401e;color:#fff;border-radius:6px;padding:2px 7px;font-weight:700}
+.takip{border:2px solid #d99a00}small{color:#66726a}s{color:#8a938c}a{color:#1d5c3a}
+</style>
+<h1>Fırsat Avcısı</h1>
+<div class="satir"><a href="https://www.a101.com.tr/kapida/aldin-aldin" target="_blank" rel="noopener">A101 Aldın Aldın ↗</a>
+<a href="https://www.migros.com.tr/tum-indirimli-urunler-dt-0" target="_blank" rel="noopener">Migros indirimleri ↗</a></div>
+<div class="satir" id="sekmeler"></div>
+<div class="satir"><select id="market"><option value="">Tüm marketler</option><option>ŞOK</option><option>BİM</option><option>A101</option><option>Migros</option></select>
+<input id="ara" placeholder="Süz: avokado, kahve..."><select id="min"><option value="0">Tüm oranlar</option><option value="20">%20+</option><option value="35">%35+</option><option value="50">%50+</option></select></div>
+<div class="satir"><input id="takipk" placeholder="Takip et: avokado"><button id="takipekle">Takibe ekle</button><span id="takipler" class="satir"></span></div>
+<details class="kart"><summary>Gördüğüm fırsatı elle ekle (A101, Migros...)</summary><form id="form" class="satir">
+<select name="market"><option>A101</option><option>Migros</option></select><input name="ad" placeholder="Ürün adı" required>
+<input name="yeni" type="number" step="0.01" min="0" placeholder="Yeni fiyat" required><input name="eski" type="number" step="0.01" min="0" placeholder="Eski fiyat">
+<button>Ekle</button></form></details>
+<div class="satir"><label>BİM/ŞOK verisini yükle (firsatlar.json): <input id="dosya" type="file" accept=".json"></label></div>
+<small id="sayi"></small><div id="liste"></div>
+<script>
+const gomulu=[];
+const oku=k=>{try{return JSON.parse(localStorage.getItem(k))||[]}catch(e){return []}};
+const yaz=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+let veri=gomulu.length?gomulu:oku('yuklenen');
+let gizli=oku('gizli'),takip=oku('takip'),elle=oku('elle'),sekme='Hepsi';
+const $=i=>document.getElementById(i);
+const el=(t,m,c)=>{const e=document.createElement(t);if(m!=null)e.textContent=m;if(c)e.className=c;return e};
+const tl=n=>n.toLocaleString('tr-TR',{minimumFractionDigits:2})+' ₺';
+const k=s=>s.toLocaleLowerCase('tr');
+function ciz(){
+ $('sekmeler').replaceChildren(...['Hepsi','Şimdi dene','Stokla','Takibim'].map(s=>{const b=el('button',s,s===sekme?'sec':'');b.onclick=()=>{sekme=s;ciz()};return b}));
+ $('takipler').replaceChildren(...takip.map(t=>{const b=el('button',t+' ✕');b.onclick=()=>{takip=takip.filter(x=>x!==t);yaz('takip',takip);ciz()};return b}));
+ const izlenen=u=>takip.some(t=>k(u.ad).includes(k(t)));
+ const l=veri.concat(elle).filter(u=>!gizli.includes(u.link)&&(!$('market').value||u.market===$('market').value)
+  &&k(u.ad).includes(k($('ara').value))&&(+$('min').value===0||(u.oran||0)>=+$('min').value)
+  &&(sekme==='Hepsi'||(sekme==='Takibim'?izlenen(u):u.tur===sekme)))
+  .sort((a,b)=>izlenen(b)-izlenen(a)||(b.oran||0)-(a.oran||0));
+ $('sayi').textContent=l.length+' ürün';
+ $('liste').replaceChildren(...l.map(u=>{const d=el('div',null,'kart'+(izlenen(u)?' takip':''));
+  if(u.oran)d.append(el('span','%'+u.oran,'oran'),' ');
+  d.append(el('b',u.ad),el('div',u.market+' · '+u.tur+(u.not_?' · '+u.not_:'')));
+  const f=el('div');f.append(el('b',tl(u.yeni)),' ');if(u.eski)f.append(el('s',tl(u.eski)));d.append(f);
+  if(u.onceki!=null)d.append(el('small',u.yeni<u.onceki?'Kaydettiğim en düşük fiyat':'Daha önce en düşük: '+tl(u.onceki)),el('br'));
+  d.append(el('small','Okunma: '+u.gun+' '));
+  if(u.link.startsWith('https://')){const a=el('a','Sayfaya git');a.href=u.link;a.target='_blank';a.rel='noopener';d.append(a,' ')}
+  const b=el('button','İlgilenmiyorum');b.onclick=()=>{gizli.push(u.link);yaz('gizli',gizli);ciz()};d.append(b);return d}));
+}
+$('dosya').onchange=async e=>{try{const d=JSON.parse(await e.target.files[0].text());
+ if(!Array.isArray(d)||!d.every(u=>u&&typeof u.ad==='string'&&typeof u.yeni==='number'&&typeof u.link==='string'))throw 0;
+ veri=d;yaz('yuklenen',d);ciz()}catch(x){alert('Bu dosya okunamadı. firsatlar.json dosyasını seç.')}};
+['market','ara','min'].forEach(i=>$(i).oninput=ciz);
+$('takipekle').onclick=()=>{const v=$('takipk').value.trim();if(v&&!takip.includes(v)){takip.push(v);yaz('takip',takip)}$('takipk').value='';ciz()};
+$('form').onsubmit=e=>{e.preventDefault();const f=Object.fromEntries(new FormData(e.target)),y=+f.yeni,s=+f.eski||null;
+ elle.push({market:f.market,ad:f.ad,yeni:y,eski:s,oran:s>y?Math.round((s-y)/s*100):null,onceki:null,link:'elle-'+Date.now(),not_:'elle eklendi',gun:new Date().toLocaleDateString('sv'),tur:["tuvalet kağıdı", "kağıt havlu", "peçete", "deterjan", "yumuşatıcı", "temizleyici", "sabun", "şampuan", "diş macunu", "diş fırçası", "hijyenik ped", "deodorant", "tıraş", "bebek bezi", "ıslak", "çay", "kahve", "pirinç", "makarna", "bulgur", "ayçiçek yağı", "zeytinyağı", "toz şeker", "küp şeker", "konserve", "salça", "kedi maması", "kedi kumu", "çöp torbası"].some(a=>(' '+k(f.ad)).includes(' '+a))?'Stokla':'Şimdi dene'});
+ yaz('elle',elle);e.target.reset();ciz()};
+ciz();
+</script></html>
